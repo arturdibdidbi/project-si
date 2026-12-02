@@ -5,28 +5,382 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>NHA | NÃO HAVERÁ AMANHÃ</title>
   {% load static %}
- <link rel="stylesheet" href="{%  static 'style.css' %}">
+ <link rel="stylesheet" href="{%  static 'style2.css' %}">
+<link rel="stylesheet"
+href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
 </head>
 <body>
+ 
+<div id="show">
+<img src="/static/LOGO_NHA.png" class="img_style">
 
+<div class="btnstyle">
+<button class="btn-a">Iniciar protocolo</button>
+</div>
+
+</div>
+
+<div class="form-wrapper">
   <div class="form">
   <h1>Cadastro</h1>
+  <p style="font-size: 10px;">Crie sua conta no N.H.A</p>
 
     <form method="POST">
 
         {% csrf_token %}
 
         {{ form.as_p }}
-
-        
+   
 <button type="submit" class="btn-p">Cadastrar</button>
+
+<div class="horizontal">
+<p>Tem uma conta?</p>
+<a href='/login/'> Faça login</a>
+</div>
 
     </form>
     </div>
+</div>
 
-<a href='/login/'>Tem uma conta? Faça login</a>
+
+
+
 {% load static %}
+
+<div id="init-video">
+    <video playsinline>
+        <source src="/static/introduçãoNha2.mp4" type="video/mp4">
+    </video>
+</div>
+
+<audio id="nha-audio" src="/static/audiofx_a586118_fx_metallic_30.mp3"></audio>
+
+
+
+<div class="start start-colors btn-block">
+		<button id="stand-by" class="icon-btn icon-btn--yellow" type="button" aria-label="Stand By">
+			<svg class="icon icon--stand-by" viewBox="0 0 24 24" width="24px" height="24px" aria-hidden="true">
+				<g fill="none" stroke="#fff">
+					<polyline class="icon__part icon__part--1" points="12,2 12,12" stroke-dasharray="10 10" stroke-width="3" data-anim-end />
+					<circle class="icon__part icon__part--2" cx="12" cy="12" r="8" stroke-dasharray="50.265 50.265" stroke-dashoffset="-8.378" stroke-width="2" transform="rotate(-120,12,12)" />
+				</g>
+			</svg>
+		</button>
+</div>
+	
+	
+
+<canvas id="shader"></canvas>
+
+
+
+
+
+
+<script>
+
+const button2 = document.querySelector(".btn-a");
+const button = document.querySelector(".start");
+const audio = document.getElementById("nha-audio")
+const video = document.querySelector("#init-video video")
+const videoOne = document.getElementById("init-video")
+const canvas = document.getElementById("shader");
+const show = document.getElementById("show")
+let holdTimer;
+let Finish = false;
+
+button2.addEventListener('click', () => {
+
+show.style.visibility = "hidden";
+videoOne.style.display = "none";
+
+})
+
+function finalizarIntroducao() {
+    if (Finish) return 
+
+    Finish = true;
+
+    video.pause();
+     audio.play();
+         show.style.visibility = "visible";
+         video.style.visibility = "hidden";
+
+   
+}
+
+video.addEventListener('ended', finalizarIntroducao)
+
+button.addEventListener("click", async () => {
+    video.muted = false;
+    await video.play();
+    button.style.display = "none";
+});
+
+document.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.repeat) {
+        holdTimer = setTimeout(() => {
+            finalizarIntroducao()
+        }, 2000);
+    }
+});
+
+
+
+document.addEventListener("keyup", (event) => {
+    if (event.key === "Enter") {
+        clearTimeout(holdTimer);
+    }
+});
+
+const gl = canvas.getContext("webgl", {
+    antialias: true,
+    alpha: false
+});
+
+if (!gl) {
+    throw new Error("WebGL não está disponível.");
+}
+
+const vertexSource = `
+attribute vec2 a_position;
+
+void main() {
+    gl_Position = vec4(a_position, 0.0, 1.0);
+}
+`;
+
+const fragmentSource = `
+precision highp float;
+
+uniform vec2 u_resolution;
+uniform float u_time;
+
+float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5);
+}
+
+float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f*f*(3.0-2.0*f);
+
+    return mix(
+        mix(hash(i), hash(i+vec2(1.0,0.0)), f.x),
+        mix(hash(i+vec2(0.0,1.0)), hash(i+vec2(1.0,1.0)), f.x),
+        f.y
+    );
+}
+
+float wave(vec2 p) {
+    float v = 0.0, a = 0.5;
+
+    for (int i = 0; i < 5; i++) {
+        v += a * noise(p);
+        p = p * 2.1 + vec2(1.3, 0.7);
+        a *= 0.5;
+    }
+
+    return v;
+}
+
+void main() {
+    vec2 uv = gl_FragCoord.xy / u_resolution.xy;
+    uv.x *= u_resolution.x / u_resolution.y;
+
+    float t = u_time * 0.4;
+
+    float h = wave(uv * 3.0 + vec2(t * 0.3, 0.0)) +
+              wave(uv * 5.0 + vec2(-t * 0.2, t * 0.1)) * 0.5;
+
+    float eps = 0.01;
+
+    float hx = wave((uv + vec2(eps, 0.0)) * 3.0 + vec2(t*0.3,0.0));
+    float hy = wave((uv + vec2(0.0, eps)) * 3.0 + vec2(t*0.3,0.0));
+
+    vec3 n = normalize(
+        vec3(h - hx, h - hy, 0.015) *
+        vec3(-1.0, -1.0, 1.0)
+    );
+
+    vec3 sun = normalize(vec3(0.5, 0.8, 1.0));
+
+    float diff = max(dot(n, sun), 0.0);
+
+    float spec = pow(
+        max(dot(reflect(-sun, n), vec3(0.0, 0.0, 1.0)), 0.0),
+        55.0
+    );
+
+
+    vec3 deep = vec3(0.002, 0.001, 0.001);
+    vec3 darkRed = vec3(0.045, 0.0, 0.002);
+    vec3 mediumRed = vec3(0.20, 0.0, 0.005);
+    vec3 brightRed = vec3(0.65, 0.005, 0.015);
+
+
+    float gradient = clamp(h * 0.85 + diff * 0.12, 0.0, 1.0);
+
+    vec3 col = mix(
+        deep,
+        darkRed,
+        smoothstep(0.20, 0.52, gradient)
+    );
+
+    col = mix(
+        col,
+        mediumRed,
+        smoothstep(0.48, 0.76, gradient)
+    );
+
+    col = mix(
+        col,
+        brightRed,
+        smoothstep(0.76, 0.95, gradient)
+    );
+
+    col *= 0.65 + diff * 0.65;
+
+
+    col += vec3(0.8, 0.005, 0.01) * spec * 1.8;
+    col += vec3(0.5, 0.0, 0.005) * pow(spec, 4.0) * 0.5;
+
+  
+    col = mix(
+        col,
+        vec3(0.006, 0.0, 0.001),
+        smoothstep(0.55, 1.0, uv.y) * 0.65
+    );
+
+    gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+function compileShader(type, source) {
+    const shader = gl.createShader(type);
+
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        console.error(gl.getShaderInfoLog(shader));
+        gl.deleteShader(shader);
+        return null;
+    }
+
+    return shader;
+}
+
+const vertexShader = compileShader(gl.VERTEX_SHADER, vertexSource);
+const fragmentShader = compileShader(gl.FRAGMENT_SHADER, fragmentSource);
+
+if (!vertexShader || !fragmentShader) {
+    throw new Error("Erro na compilação.");
+}
+
+const program = gl.createProgram();
+
+gl.attachShader(program, vertexShader);
+gl.attachShader(program, fragmentShader);
+gl.linkProgram(program);
+
+if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    console.error(gl.getProgramInfoLog(program));
+    throw new Error("Erro ao vincular programa.");
+}
+
+gl.useProgram(program);
+
+
+const vertices = new Float32Array([
+    -1, -1,
+     1, -1,
+    -1,  1,
+     1,  1
+]);
+
+const buffer = gl.createBuffer();
+
+gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+
+const position = gl.getAttribLocation(program, "a_position");
+
+gl.enableVertexAttribArray(position);
+
+gl.vertexAttribPointer(
+    position,
+    2,
+    gl.FLOAT,
+    false,
+    0,
+    0
+);
+
+const resolutionLocation = gl.getUniformLocation(program, "u_resolution");
+const timeLocation = gl.getUniformLocation(program, "u_time");
+
+function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = Math.floor(window.innerWidth * dpr);
+    canvas.height = Math.floor(window.innerHeight * dpr);
+
+    gl.viewport(0, 0, canvas.width, canvas.height);
+
+    gl.uniform2f(
+        resolutionLocation,
+        canvas.width,
+        canvas.height
+    );
+}
+
+window.addEventListener("resize", resize);
+resize();
+
+function render(time) {
+    gl.uniform1f(timeLocation, time * 0.001);
+
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    requestAnimationFrame(render);
+}
+
+requestAnimationFrame(render);
+
+window.addEventListener("DOMContentLoaded",() => {
+	const standBy = new IconButton("#stand-by");
+});
+
+class IconButton {
+	animClass = "icon-btn--animated";
+
+	constructor(el) {
+		this.el = document.querySelector(el);
+
+		this.init();
+	}
+	init() {
+		const events = ["focus", "mouseover", "touchstart"];
+		events.forEach(ev => {
+			this.el?.addEventListener(ev,this.iconAnimPlay.bind(this));
+		});
+
+		const animEndEl = this.el?.querySelector("[data-anim-end]");
+		animEndEl?.addEventListener("animationend",this.iconAnimStop.bind(this));
+	}
+	iconAnimPlay() {
+		this.el?.classList.add(this.animClass);
+	}
+	iconAnimStop() {
+		this.el?.classList.remove(this.animClass);
+	}
+}
+
+</script>
+
+
 
 
 </body>
 </html>
+

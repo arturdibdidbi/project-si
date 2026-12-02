@@ -1,0 +1,230 @@
+
+{% load static %}
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NHA | Minha Agenda</title>
+
+    <link rel="stylesheet" href="{% static 'style.css' %}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+
+    <style>
+        .agenda-container {
+            max-width: 1100px;
+            margin: 30px auto;
+        }
+
+        .agenda-form, .agenda-list {
+            background: rgba(255,255,255,0.05);
+            padding: 25px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+        }
+
+        .agenda-form input,
+        .agenda-form textarea,
+        .agenda-form select {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0 16px;
+            border-radius: 6px;
+        }
+
+        .agenda-form button {
+            padding: 12px 22px;
+            cursor: pointer;
+        }
+
+        .agenda-item {
+            padding: 15px;
+            border-bottom: 1px solid #555;
+        }
+
+        #calendar {
+            background: white;
+            color: #222;
+            padding: 20px;
+            border-radius: 12px;
+            margin-top: 25px;
+        }
+
+        .dias-semana label {
+            display: inline-block;
+            margin: 8px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="agenda-container">
+
+    <h1><i class="fa-solid fa-calendar-days"></i> Minha agenda</h1>
+    <p>Organize seus compromissos e atividades.</p>
+
+    <a href="{% url 'inicio' %}">← Voltar ao painel</a>
+
+    {% for message in messages %}
+        <p>{{ message }}</p>
+    {% endfor %}
+
+    <section class="agenda-form">
+        <h2>Agendar atividade</h2>
+
+        <form method="POST">
+            {% csrf_token %}
+
+            <label>Título</label>
+            <input type="text" name="titulo" required>
+
+            <label>Descrição</label>
+            <textarea name="descricao"></textarea>
+
+            <label>Data inicial</label>
+            <input type="date" name="data_inicio" required>
+
+            <label>Data final</label>
+            <input type="date" name="data_fim" required>
+
+            <label>Horário inicial</label>
+            <input type="time" name="hora_inicio" required>
+
+            <label>Horário final</label>
+            <input type="time" name="hora_fim" required>
+
+            <label>Recorrência</label>
+            <select name="recorrencia" id="recorrencia" required>
+                <option value="unica">Única</option>
+                <option value="diaria">Diária</option>
+                <option value="semanal">Semanal</option>
+                <option value="mensal">Mensal</option>
+                <option value="anual">Anual</option>
+            </select>
+
+            <div class="dias-semana" id="dias-semana" hidden>
+                <p>Repetir nos dias:</p>
+                <label><input type="checkbox" name="dias_semana" value="segunda"> Segunda</label>
+                <label><input type="checkbox" name="dias_semana" value="terca"> Terça</label>
+                <label><input type="checkbox" name="dias_semana" value="quarta"> Quarta</label>
+                <label><input type="checkbox" name="dias_semana" value="quinta"> Quinta</label>
+                <label><input type="checkbox" name="dias_semana" value="sexta"> Sexta</label>
+                <label><input type="checkbox" name="dias_semana" value="sabado"> Sábado</label>
+                <label><input type="checkbox" name="dias_semana" value="domingo"> Domingo</label>
+            </div>
+
+            <button type="submit">Salvar atividade</button>
+        </form>
+    </section>
+
+    <section class="agenda-list">
+        <h2>Calendário</h2>
+        <div id="calendar"></div>
+    </section>
+
+    <section class="agenda-list">
+        <h2>Atividades agendadas</h2>
+
+        {% for atividade in agendamentos %}
+            <div class="agenda-item">
+                <h3>{{ atividade.titulo }}</h3>
+                <p>{{ atividade.descricao }}</p>
+                <p>
+                    {{ atividade.data_inicio }} até {{ atividade.data_fim }}
+                    | {{ atividade.hora_inicio }} - {{ atividade.hora_fim }}
+                </p>
+
+                <form method="POST"
+                      action="{% url 'excluir_agendamento' agendamento_id=atividade.id %}">
+                    {% csrf_token %}
+                    <button type="submit">Excluir</button>
+                </form>
+            </div>
+        {% empty %}
+            <p>Nenhuma atividade agendada.</p>
+        {% endfor %}
+    </section>
+
+</div>
+
+{{ agendamentos|json_script:"agenda-data" }}
+
+<script>
+document.getElementById("recorrencia").addEventListener("change", function() {
+    document.getElementById("dias-semana").hidden =
+        this.value !== "semanal";
+});
+
+document.addEventListener("DOMContentLoaded", function() {
+    const dados = JSON.parse(
+        document.getElementById("agenda-data").textContent
+    );
+
+    const eventos = [];
+
+    const nomesDias = [
+        "domingo", "segunda", "terca", "quarta",
+        "quinta", "sexta", "sabado"
+    ];
+
+    dados.forEach(function(a) {
+        let atual = new Date(a.data_inicio + "T12:00:00");
+        const fim = new Date(a.data_fim + "T12:00:00");
+
+        while (atual <= fim) {
+            const dia = nomesDias[atual.getDay()];
+
+            let mostrar = false;
+
+            if (a.recorrencia === "unica") {
+                mostrar = atual.toISOString().slice(0,10) === a.data_inicio;
+            } else if (a.recorrencia === "diaria") {
+                mostrar = true;
+            } else if (a.recorrencia === "semanal") {
+                mostrar = a.dias_semana.includes(dia);
+            } else if (a.recorrencia === "mensal") {
+                mostrar = atual.getDate() ===
+                    new Date(a.data_inicio + "T12:00:00").getDate();
+            } else if (a.recorrencia === "anual") {
+                const inicio = new Date(a.data_inicio + "T12:00:00");
+                mostrar = atual.getDate() === inicio.getDate() &&
+                    atual.getMonth() === inicio.getMonth();
+            }
+
+            if (mostrar) {
+                const data = atual.toISOString().slice(0,10);
+
+                eventos.push({
+                    title: a.titulo,
+                    start: data + "T" + a.hora_inicio,
+                    end: data + "T" + a.hora_fim
+                });
+            }
+
+            atual.setDate(atual.getDate() + 1);
+        }
+    });
+
+    const calendario = new FullCalendar.Calendar(
+        document.getElementById("calendar"),
+        {
+            initialView: "dayGridMonth",
+            locale: "pt-br",
+            height: "auto",
+            headerToolbar: {
+                left: "prev,next today",
+                center: "title",
+                right: "dayGridMonth,timeGridWeek,timeGridDay"
+            },
+            events: eventos
+        }
+    );
+
+    calendario.render();
+});
+</script>
+
+</body>
+</html>

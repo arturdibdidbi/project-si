@@ -4,27 +4,40 @@
 <head>
     <meta charset="UTF-8">
     <title>Login</title>
- <link rel="stylesheet" href="{%  static 'style.css' %}">
+ <link rel="stylesheet" href="{%  static 'style2.css' %}">
+<link rel="stylesheet"
+href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
 </head>
 
 <body>
 
-    <h1>Login</h1>
-
+    
+    
+    <div class="form-wrapper">
+  <div class="form">
+    
     <form method="POST">
+        <h1>Login</h1> 
+        <p style="font-size: 10px;">Entre na sua conta N.H.A</p>
         {% csrf_token %}
 
         {{ form.as_p }}
 
-        <button type="submit">Entrar</button>
-    </form>
-    <label>
-        <input class="box" type="checkbox">
-    </label>
+        <button type="submit" class="btn-p">Entrar</button>
 
-    <script>
-    const box = querySelector('.box')
-    </script>
+        <div class="horizontal">
+         <a href="{% url 'editlogin' %}"  >esqueci a senha</a>
+
+         <a href="{% url 'cadastro' %}"> Cadastre-se</a>
+        </div
+    </form>
+    
+    </div>
+    </div>
+         
+    
+
+
 
     {% if messages %}
         {% for message in messages %}
@@ -32,8 +45,13 @@
         {% endfor %}
     {% endif %}
   
- <a href="{% url 'editlogin' %}">esqueci a senha</a>
- <a href="{% url 'cadastro' %}">Não tem uma conta? Cadastre-se</a>
+ <a href="{% url 'editlogin' %}" class="horizontal">esqueci a senha</a> 
+ <br>
+ <a href="{% url 'cadastro' %}" class="horizontal">Não tem uma conta? Cadastre-se</a>
 
+
+<canvas id="shader"></canvas>
+
+<script src="/static/script.js"></script>
 </body>
 </html>

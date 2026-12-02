@@ -1,31 +1,183 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="pt-br">
 
 <head>
     <meta charset="UTF-8">
-    <title>Criar objetivo</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>NHA | Novo objetivo</title>
+
+    <link rel="stylesheet" href="{% static 'style.css' %}">
+    <link rel="stylesheet" href="{% static 'criar_objetivo.css' %}">
+
+    <link rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
 </head>
 
 <body>
 
-    <h1>Novo objetivo</h1>
+    <canvas id="shader"></canvas>
 
-    <form method="POST">
+    <main class="objective-page">
 
-        {% csrf_token %}
+        <header class="form-topbar">
 
-        {{ form.as_p }}
+            <a href="{% url 'inicio' %}" class="back-link">
+                <i class="fa-solid fa-arrow-left"></i>
+                <span>VOLTAR AO PAINEL</span>
+            </a>
 
-        <button type="submit">
-            Criar objetivo
-        </button>
+            <div class="protocol">
+                <span class="protocol-dot"></span>
+                NHA / PROTOCOLO 001
+            </div>
 
-    </form>
+        </header>
 
-    <a href="{% url 'inicio' %}">
-        Voltar
-    </a>
+
+        <section class="objective-container">
+
+            <div class="form-heading">
+
+                <div class="heading-symbol">
+                    <i class="fa-solid fa-crosshairs"></i>
+                </div>
+
+                <div>
+                    <span class="eyebrow">GERENCIAMENTO DE METAS / 01</span>
+
+                    <h1>Novo objetivo<span>.</span></h1>
+
+                    <p>
+                        Defina uma nova direção para sua evolução.
+                    </p>
+                </div>
+
+            </div>
+
+
+            <div class="form-panel">
+
+                <div class="panel-top">
+                    <span>CONFIGURAÇÃO DO OBJETIVO</span>
+
+                    <span class="panel-code">
+                        <i class="fa-solid fa-circle"></i>
+                        NEW ENTRY
+                    </span>
+                </div>
+
+
+                <form method="POST" class="objective-form">
+
+                    {% csrf_token %}
+
+                    {% if form.non_field_errors %}
+                        <div class="form-errors">
+                            {{ form.non_field_errors }}
+                        </div>
+                    {% endif %}
+
+
+                    <div class="field-group">
+
+                        <div class="field-heading">
+                            <label for="{{ form.area.id_for_label }}">
+                                ÁREA
+                            </label>
+
+                            <span>01</span>
+                        </div>
+
+                        {{ form.area }}
+
+                        {% if form.area.errors %}
+                            <div class="field-error">
+                                {{ form.area.errors }}
+                            </div>
+                        {% endif %}
+
+                        <small>Selecione a área relacionada ao seu objetivo.</small>
+
+                    </div>
+
+
+                    <div class="field-group">
+
+                        <div class="field-heading">
+                            <label for="{{ form.titulo.id_for_label }}">
+                                NOME DO OBJETIVO
+                            </label>
+
+                            <span>02</span>
+                        </div>
+
+                        {{ form.titulo }}
+
+                        {% if form.titulo.errors %}
+                            <div class="field-error">
+                                {{ form.titulo.errors }}
+                            </div>
+                        {% endif %}
+
+                        <small>Escreva de maneira clara o que deseja alcançar.</small>
+
+                    </div>
+
+
+                    <div class="field-group">
+
+                        <div class="field-heading">
+                            <label for="{{ form.descricao.id_for_label }}">
+                                DESCRIÇÃO
+                            </label>
+
+                            <span>03</span>
+                        </div>
+
+                        {{ form.descricao }}
+
+                        {% if form.descricao.errors %}
+                            <div class="field-error">
+                                {{ form.descricao.errors }}
+                            </div>
+                        {% endif %}
+
+                        <small>Adicione detalhes que ajudem a definir seu objetivo.</small>
+
+                    </div>
+
+
+                    <div class="form-footer">
+
+                        <span class="required-info">
+                            <i class="fa-solid fa-asterisk"></i>
+                            Campos obrigatórios devem ser preenchidos.
+                        </span>
+
+                        <button type="submit" class="submit-objective">
+                            <span>CRIAR OBJETIVO</span>
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+
+                    </div>
+
+                </form>
+
+            </div>
+
+
+            <footer class="form-footer-bottom">
+                <span>NHA — NÃO HAVERÁ AMANHÃ</span>
+                <span>OBJECTIVE REGISTRATION / 001</span>
+            </footer>
+
+        </section>
+
+    </main>
+
+    <script src="{% static 'script.js' %}"></script>
 
 </body>
-
 </html>

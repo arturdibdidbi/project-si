@@ -55,14 +55,37 @@
             Criar tarefa
         </button>
 
-        
 
     </form>
 
     <a href="{% url 'objetivo' objetivo_id=objetivo.id %}">
         Voltar
     </a>
+<script>
 
+const radios = document.querySelectorAll(
+    'input[name="tipo_prazo"]'
+);
+
+const container = document.getElementById("deadline-date");
+
+function atualizarPrazo() {
+    const selecionado = document.querySelector(
+        'input[name="tipo_prazo"]:checked'
+    );
+
+    const comPrazo = selecionado.value === "com_prazo";
+
+    container.style.display = comPrazo ? "block" : "none";
+}
+
+radios.forEach(radio => {
+    radio.addEventListener("change", atualizarPrazo);
+});
+
+atualizarPrazo();
+
+</script>
 </body>
 
 </html>

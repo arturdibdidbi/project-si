@@ -1,9 +1,13 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="pt-br">
 
 <head>
     <meta charset="UTF-8">
     <title>Editar objetivo</title>
+    <link rel="stylesheet" href="{% static 'style.css' %}">
+    <link rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
 </head>
 
 <body>
@@ -22,9 +26,9 @@
 
     </form>
 
-    <a href="{% url 'objetivo' objetivo_id=tarefa.objetivo_id %}">
-        Voltar
-    </a>
+   <a href="{% url 'objetivo' objetivo_id=objetivo.id %}">
+    Voltar
+</a>
 
 </body>
 

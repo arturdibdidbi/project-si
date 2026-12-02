@@ -12,8 +12,11 @@ from bson.errors import InvalidId
 from objetivos.mongo import objetivos, marcos, tarefas
 
 
+
+
 def cadastro(request):
 
+    
     if request.method == "POST":
 
         form = CadastroForm(request.POST)

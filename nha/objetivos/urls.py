@@ -1,32 +1,41 @@
+
 from django.urls import path
 from . import views
 
-
 urlpatterns = [
 
+  
     path(
-        "",
-        views.inicio,
-        name="inicio"
+        "gerenciador/",
+        views.gerenciador_atividade,
+        name="gerenciador_atividade"
     ),
 
     path(
-        "criar/",
-        views.criar_objetivo,
-        name="criar_objetivo"
+        "gerenciador/excluir/<str:agendamento_id>/",
+        views.excluir_agendamento,
+        name="excluir_agendamento"
+    ),
+
+    path("", views.inicio, name="inicio"),
+
+    path("criar/", views.criar_objetivo, name="criar_objetivo"),
+
+    path("graficos/", views.graficos, name="graficos"),
+    
+    path("editar-perfil/", views.editar_perfil, name="editar_perfil"),
+
+    path(
+        "objetivo/<str:objetivo_id>/concluir/",
+        views.concluir_objetivo,
+        name="concluir_objetivo"
     ),
 
     path(
-        "<str:objetivo_id>/",
-        views.objetivo,
-        name="objetivo"
+        "<str:objetivo_id>/editar/",
+        views.editar_objetivo,
+        name="editar_objetivo"
     ),
-
-    path(
-    "<str:objetivo_id>/editar/",
-    views.editar_objetivo,
-    name="editar_objetivo"
-),
 
     path(
         "<str:objetivo_id>/marco/",
@@ -38,6 +47,12 @@ urlpatterns = [
         "<str:objetivo_id>/tarefa/",
         views.criar_tarefa,
         name="criar_tarefa"
+    ),
+
+    path(
+        "<str:objetivo_id>/excluir/",
+        views.excluir_objetivo,
+        name="excluir_objetivo"
     ),
 
     path(
@@ -53,28 +68,20 @@ urlpatterns = [
     ),
 
     path(
-        "<str:objetivo_id>/excluir/",
-        views.excluir_objetivo,
-        name="excluir_objetivo"
+        "tarefa/<str:tarefa_id>/editar/",
+        views.editar_tarefa,
+        name="editar_tarefa"
     ),
 
     path(
-        "graficos/",
-        views.graficos,
-        name="graficos"
+        "tarefa/<str:tarefa_id>/subtarefa/criar/",
+        views.criar_subtarefa,
+        name="criar_subtarefa"
     ),
 
     path(
-    "tarefa/<str:tarefa_id>/editar/",
-    views.editar_tarefa,
-    name="editar_tarefa"
-),
-
-path(
-    "tarefa/<str:tarefa_id>/subtarefa/criar/",
-    views.criar_subtarefa,
-    name="criar_subtarefa"
-),
-
-path("editar-perfil/", views.editar_perfil, name="editar_perfil"),
+        "<str:objetivo_id>/",
+        views.objetivo,
+        name="objetivo"
+    ),
 ]

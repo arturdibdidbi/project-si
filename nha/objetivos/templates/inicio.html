@@ -1,90 +1,478 @@
+
+{% load static %}
 <!DOCTYPE html>
 <html lang="pt-br">
 
 <head>
     <meta charset="UTF-8">
-    <title>Meus objetivos</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NHA | Painel</title>
+
+    <link rel="stylesheet" href="{% static 'style.css' %}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
 </head>
 
 <body>
 
-    <h1>Meus objetivos</h1>
+    <canvas id="shader"></canvas>
 
-    {% if messages %}
+    <div class="app">
 
-        {% for message in messages %}
+        <aside class="sidebar">
 
-            <p>
-                {{ message }}
-            </p>
+            <div class="brand">
+                <h1>NHA</h1>
+            </div>
 
-        {% endfor %}
+            <div class="sidebar-label">MENU PRINCIPAL</div>
 
-    {% endif %}
+            <nav class="menu-list">
 
-    <a href="{% url 'criar_objetivo' %}">
-        Criar objetivo
-    </a>
+                <a href="#" class="menu-item active">
+                    <i class="fa-solid fa-border-all"></i>
+                    <span>Painel</span>
+                </a>
 
-    <a href="{% url 'graficos' %}">
-        Gráficos
-    </a>
+                <a href="{% url 'criar_objetivo' %}" class="menu-item">
+                    <i class="fa-solid fa-bullseye"></i>
+                    <span>Objetivos</span>
+                </a>
 
-    <a href="{% url 'bloqueio' %}">
-        Bloqueio de aplicações
-    </a>
+                <a href="{% url 'graficos' %}" class="menu-item">
+                    <i class="fa-solid fa-chart-line"></i>
+                    <span>Estatísticas</span>
+                </a>
 
-    <a href="{% url 'excluir_conta' %}">
-    Excluir conta
-    </a>
+                <a href="{% url 'bloqueio' %}" class="menu-item">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    <span>Bloqueios</span>
+                </a>
 
-    <hr>
+                <a href="{% url 'gerenciador_atividade' %}" class="menu-item">
+                    <i class="fa-solid fa-calendar-days"></i>
+                    <span>Minha agenda</span>
+                </a>
 
-    {% for objetivo in objetivos %}
+            </nav>
 
-        <article>
+            <div class="sidebar-bottom">
+
+                <a href="{% url 'excluir_conta' %}" class="menu-item danger">
+                    <i class="fa-solid fa-user-xmark"></i>
+                    <span>Excluir conta</span>
+                </a>
+
+                <form method="POST" action="{% url 'logout' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="menu-item logout">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                        <span>Encerrar sessão</span>
+                    </button>
+                </form>
+
+            </div>
+
+        </aside>
+
+        <main class="main-content">
+
+            <header class="topbar">
+
+                <div class="topbar-left">
+                    <span class="system-tag">NHA</span>
+                </div>
+
+                <div class="topbar-right">
+                    <span class="date-display" id="current-date"></span>
+
+                    <div class="profile">
+                        <i class="fa-solid fa-user"></i>
+                    </div>
+                </div>
+
+            </header>
+
+            <section class="page-heading">
+
+                <div>
+                    <div class="eyebrow">CENTRAL DE CONTROLE</div>
+                    <h1>Meus objetivos</h1>
+                    <p>Acompanhe seu progresso e mantenha o controle da sua evolução.</p>
+                </div>
+
+                <a href="{% url 'criar_objetivo' %}" class="create-button">
+                    <i class="fa-solid fa-plus"></i>
+                    NOVO OBJETIVO
+                </a>
+
+            </section>
+
+            <section class="stats-grid">
+
+                <article class="stat-card">
+                    <div class="stat-top">
+                        <span>OBJETIVOS ATIVOS</span>
+                        <i class="fa-solid fa-bullseye"></i>
+                    </div>
+
+                    <div class="stat-value">00</div>
+
+                    <div class="stat-bottom">
+                        <span class="red-dot"></span>
+                        Objetivos em andamento
+                    </div>
+                </article>
+
+                <article class="stat-card">
+                    <div class="stat-top">
+                        <span>CONCLUÍDOS</span>
+                        <i class="fa-solid fa-check-double"></i>
+                    </div>
+
+                    <div class="stat-value">00</div>
+
+                    <div class="stat-bottom">
+                        <span class="green-dot"></span>
+                        Objetivos finalizados
+                    </div>
+                </article>
+
+                <article class="stat-card">
+                    <div class="stat-top">
+                        <span>DESEMPENHO</span>
+                        <i class="fa-solid fa-chart-simple"></i>
+                    </div>
+
+                    <div class="stat-value">00<span class="percentage">%</span></div>
+
+                    <div class="stat-bottom">
+                        Seu progresso geral
+                    </div>
+                </article>
+
+            </section>
+
+            <section class="content-grid">
+
+
+                <article class="panel objectives-panel">
+
+                    <div class="panel-heading">
+                        <div>
+                            <span class="eyebrow">ACOMPANHAMENTO</span>
+                            <h2>Seus objetivos</h2>
+                        </div>
+
+                        <a href="{% url 'criar_objetivo' %}" class="small-action">
+                            <i class="fa-solid fa-plus"></i>
+                        </a>
+                    </div>
+
+                    {% for objetivo in objetivos %}
+
+                    <div class="objective-card">
+
+                        <div>
+                            <span class="eyebrow">{{ objetivo.area }}</span>
+                            <h3>{{ objetivo.titulo }}</h3>
+                            <p>{{ objetivo.descricao }}</p>
+                        </div>
+
+                        <a href="{% url 'objetivo' objetivo_id=objetivo.id %}" class="text-link">
+                            Acessar objetivo
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </a>
+
+                        <a href="{% url 'editar_objetivo' objetivo_id=objetivo.id %}" class="text-link">
+                            Editar objetivo
+                            <i class="fa-solid fa-pen"></i>
+                        </a>
+
+                        {% if not objetivo.concluido %}
+
+                        <form method="POST" action="{% url 'concluir_objetivo' objetivo_id=objetivo.id %}">
+                            {% csrf_token %}
+
+                            <button type="submit">
+                                Concluir objetivo
+                            </button>
+                        </form>
+
+                        {% else %}
+
+                        <p>Objetivo concluído!</p>
+
+                        {% endif %}
+
+                    </div>
+
+                    {% empty %}
+
+                    <div class="empty-state">
+
+                        <div class="empty-icon">
+                            <i class="fa-solid fa-crosshairs"></i>
+                        </div>
+
+                        <h3>Nenhum objetivo encontrado</h3>
+
+                        <p>
+                            Crie seu primeiro objetivo e comece a registrar
+                            sua evolução.
+                        </p>
+
+                        <a href="{% url 'criar_objetivo' %}" class="text-link">
+                            Criar primeiro objetivo
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </a>
+
+                    </div>
+
+                    {% endfor %}
+
+                </article>
+
+               
+
+                <article class="panel tasks-panel">
+
+                    <div class="panel-heading">
+                        <div>
+                            <span class="eyebrow">ORGANIZAÇÃO</span>
+                            <h2>Minhas tarefas</h2>
+                        </div>
+
+                        <i class="fa-solid fa-list-check panel-icon"></i>
+                    </div>
+
+                   
+
+                    <form method="GET" class="filtro-prioridade">
+
+                        <label for="prioridade">Filtrar por prioridade:</label>
+
+                        <select name="prioridade" id="prioridade" onchange="this.form.submit()">
+
+                            <option value="" {% if not prioridade_filtro %}selected{% endif %}>
+                                Todas
+                            </option>
+
+                            <option value="baixa" {% if prioridade_filtro == "baixa" %}selected{% endif %}>
+                                Baixa
+                            </option>
+
+                            <option value="media" {% if prioridade_filtro == "media" %}selected{% endif %}>
+                                Média
+                            </option>
+
+                            <option value="alta" {% if prioridade_filtro == "alta" %}selected{% endif %}>
+                                Alta
+                            </option>
+
+                            <option value="urgente" {% if prioridade_filtro == "urgente" %}selected{% endif %}>
+                                Urgente
+                            </option>
+
+                        </select>
+
+                    </form>
+
+                    <div class="task-list">
+
+                        {% for tarefa in tarefas %}
+
+                        <div class="task-card">
+
+                            <div class="task-info">
+
+                                <span class="eyebrow">
+                                    {{ tarefa.objetivo_titulo }}
+                                </span>
+
+                                <h3>{{ tarefa.titulo }}</h3>
+
+                                <p>{{ tarefa.descricao }}</p>
+
+                                {% if tarefa.concluida %}
+
+                                <span class="task-status completed">
+                                    <i class="fa-solid fa-check"></i>
+                                    Concluída
+                                </span>
+
+                                {% else %}
+
+                                <span class="task-status pending">
+                                    <i class="fa-solid fa-clock"></i>
+                                    Pendente
+                                </span>
+
+                                {% endif %}
+
+                                <span class="prioridade-badge {{ tarefa.prioridade|default:'media' }}">
+
+                                    {% if tarefa.prioridade == "baixa" %}
+                                        Baixa prioridade
+
+                                    {% elif tarefa.prioridade == "media" %}
+                                        Média prioridade
+
+                                    {% elif tarefa.prioridade == "alta" %}
+                                        Alta prioridade
+
+                                    {% elif tarefa.prioridade == "urgente" %}
+                                        Urgente
+
+                                    {% else %}
+                                        Média prioridade
+                                    {% endif %}
+
+                                </span>
+
+                            </div>
+
+                            <div class="task-actions">
+
+                                <a href="{% url 'objetivo' objetivo_id=tarefa.objetivo_id %}" class="text-link">
+                                    Ver objetivo
+                                    <i class="fa-solid fa-arrow-right"></i>
+                                </a>
+
+                                <a href="{% url 'editar_tarefa' tarefa_id=tarefa.id %}" class="text-link">
+                                    Editar
+                                    <i class="fa-solid fa-pen"></i>
+                                </a>
+
+                                <form method="POST" action="{% url 'concluir_tarefa' tarefa_id=tarefa.id %}">
+                                    {% csrf_token %}
+
+                                    <button type="submit">
+
+                                        {% if tarefa.concluida %}
+                                            Reabrir tarefa
+                                        {% else %}
+                                            Concluir tarefa
+                                        {% endif %}
+
+                                    </button>
+                                </form>
+
+                            </div>
+
+                        </div>
+
+                        {% empty %}
+
+                        <div class="empty-state compact">
+
+                            <i class="fa-solid fa-clipboard-list"></i>
+
+                            <h3>Nenhuma tarefa encontrada</h3>
+
+                            <p>
+                                Suas tarefas aparecerão aqui quando você criar
+                                uma dentro de algum objetivo.
+                            </p>
+
+                        </div>
+
+                        {% endfor %}
+
+                    </div>
+
+                </article>
+
+            </section>
+
+            <footer class="footer">
+                <span>NHA — NÃO HAVERÁ AMANHÃ</span>
+            </footer>
+
+        </main>
+
+    </div>
+
+
+
+    <section class="painel-notificacoes">
+
+        <div class="notificacoes-cabecalho">
 
             <h2>
-                {{ objetivo.titulo }}
+                <i class="fa-solid fa-bell"></i>
+                Notificações
             </h2>
 
-            <p>
-                Área: {{ objetivo.area }}
-            </p>
+            <span class="contador-notificacoes">
+                {{ notificacoes|length }}
+            </span>
 
-            <p>
-                {{ objetivo.descricao }}
-            </p>
+        </div>
 
-            <a href="{% url 'objetivo' objetivo_id=objetivo.id %}">
-                Abrir
-            </a>
+        {% if notificacoes %}
 
-        </article>
+        <div class="lista-notificacoes">
 
-        <hr>
+            {% for notificacao in notificacoes %}
 
-    {% empty %}
+            <div class="notificacao {{ notificacao.tipo }}">
 
-        <p>
-            Você ainda não possui objetivos.
+                <div class="notificacao-icone">
+
+                    {% if notificacao.tipo == "atrasada" %}
+                        <i class="fa-solid fa-circle-exclamation"></i>
+
+                    {% elif notificacao.tipo == "hoje" %}
+                        <i class="fa-solid fa-clock"></i>
+
+                    {% else %}
+                        <i class="fa-solid fa-calendar-check"></i>
+                    {% endif %}
+
+                </div>
+
+                <div class="notificacao-conteudo">
+
+                    <strong>{{ notificacao.titulo }}</strong>
+
+                    <p>{{ notificacao.mensagem }}</p>
+
+                    <small>
+                        Prazo: {{ notificacao.prazo }}
+                    </small>
+
+                </div>
+
+            </div>
+
+            {% endfor %}
+
+        </div>
+
+        {% else %}
+
+        <p class="sem-notificacoes">
+            <i class="fa-solid fa-check-circle"></i>
+            Tudo em dia! Nenhuma atividade atrasada ou próxima do prazo.
         </p>
 
-    {% endfor %}
+        {% endif %}
 
-    <form
-        method="POST"
-        action="{% url 'logout' %}"
-    >
+    </section>
 
-        {% csrf_token %}
+    <script src="{% static 'script.js' %}"></script>
 
-        <button type="submit">
-            Sair
-        </button>
+    <script>
+        const dateElement = document.getElementById("current-date");
 
-    </form>
+        if (dateElement) {
+            dateElement.textContent = new Intl.DateTimeFormat("pt-BR", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric"
+            }).format(new Date());
+        }
+    </script>
 
 </body>
-
 </html>

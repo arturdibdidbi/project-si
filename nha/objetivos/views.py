@@ -4,11 +4,16 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 from django.contrib.auth.hashers import check_password
 from django.contrib import messages
-from django.shortcuts import render, redirect
-from datetime import date
-from objetivos.mongo import objetivos, marcos, tarefas
+from datetime import date, datetime, timedelta
+from objetivos.mongo import objetivos, marcos, tarefas, agendamentos
 from cadastro.mongo import usuarios
 from .forms import ExcluirContaForm
+from django.utils.dateparse import parse_date, parse_time
+from bson import ObjectId
+from bson.errors import InvalidId
+
+
+
 
 from bson import ObjectId
 from bson.errors import InvalidId
@@ -26,6 +31,7 @@ from .mongo import (
     tarefas
 )
 
+tarefas_principais = []
 
 def usuario_logado(request):
 
@@ -41,6 +47,18 @@ def converter_id(valor):
 
         return None
 
+def converter_data(valor):
+    if not valor:
+        return None
+
+    try:
+        return date.fromisoformat(valor)
+    except (ValueError, TypeError):
+        return None
+
+
+
+
 
 def inicio(request):
 
@@ -49,25 +67,69 @@ def inicio(request):
     if not usuario_id:
         return redirect("login")
 
+
     lista_objetivos = list(
         objetivos.find({
             "usuario_id": usuario_id
-        })
+        }).sort("criado_em", -1)
     )
 
     for objetivo in lista_objetivos:
+        objetivo["id"] = str(objetivo["_id"])
 
-        objetivo["id"] = str(
-            objetivo["_id"]
+
+    prioridade_filtro = request.GET.get("prioridade", "")
+
+    prioridades_validas = ["baixa", "media", "alta", "urgente"]
+
+    filtro_tarefas = {
+    "usuario_id": usuario_id,
+    "tarefa_pai_id": {"$exists": False}
+}
+
+    if prioridade_filtro in prioridades_validas:
+     if prioridade_filtro == "media":
+        filtro_tarefas["$or"] = [
+            {"prioridade": "media"},
+            {"prioridade": {"$exists": False}},
+            {"prioridade": None},
+            {"prioridade": ""}
+        ]
+    else:
+        filtro_tarefas["prioridade"] = prioridade_filtro
+
+    lista_tarefas = list(
+    tarefas.find(filtro_tarefas).sort("criado_em", -1)
+)
+
+
+    notificacoes = gerar_notificacoes(usuario_id)
+
+    for tarefa in lista_tarefas:
+
+        tarefa["id"] = str(tarefa["_id"])
+
+        objetivo_relacionado = objetivos.find_one({
+            "_id": converter_id(tarefa["objetivo_id"]),
+            "usuario_id": usuario_id
+        })
+
+        tarefa["objetivo_titulo"] = (
+            objetivo_relacionado["titulo"]
+            if objetivo_relacionado else "Objetivo não encontrado"
         )
 
     return render(
         request,
         "inicio.html",
         {
-            "objetivos": lista_objetivos
+            "objetivos": lista_objetivos,
+            "tarefas": lista_tarefas,
+            "notificacoes": notificacoes,
+            "prioridade_filtro": prioridade_filtro,
         }
     )
+
 
 
 
@@ -95,7 +157,9 @@ def criar_objetivo(request):
 
                 "descricao": form.cleaned_data["descricao"],
 
-                "criado_em": timezone.now()
+                "criado_em": timezone.now(),
+
+                "concluido": False,
 
             })
 
@@ -126,6 +190,7 @@ def criar_objetivo(request):
 
 
 
+
 def objetivo(request, objetivo_id):
 
     usuario_id = usuario_logado(request)
@@ -133,9 +198,7 @@ def objetivo(request, objetivo_id):
     if not usuario_id:
         return redirect("login")
 
-    objetivo_id_obj = converter_id(
-        objetivo_id
-    )
+    objetivo_id_obj = converter_id(objetivo_id)
 
     if not objetivo_id_obj:
         return redirect("inicio")
@@ -148,41 +211,39 @@ def objetivo(request, objetivo_id):
     if not objetivo_data:
         return redirect("inicio")
 
-    objetivo_data["id"] = str(
-        objetivo_data["_id"]
-    )
+    objetivo_data["id"] = str(objetivo_data["_id"])
 
-    lista_marcos = list(
-        marcos.find({
-            "objetivo_id": str(objetivo_id_obj),
-            "usuario_id": usuario_id
-        })
-    )
+    lista_marcos = list(marcos.find({
+        "objetivo_id": str(objetivo_id_obj),
+        "usuario_id": usuario_id
+    }))
 
-    lista_tarefas = list(
-        tarefas.find({
-            "objetivo_id": str(objetivo_id_obj),
-            "usuario_id": usuario_id
-        })
-    )
+    lista_tarefas = list(tarefas.find({
+        "objetivo_id": str(objetivo_id_obj),
+        "usuario_id": usuario_id
+    }))
 
     for marco in lista_marcos:
         marco["id"] = str(marco["_id"])
 
     for tarefa in lista_tarefas:
         tarefa["id"] = str(tarefa["_id"])
-        prazo = tarefa.get("prazo")
 
-        if prazo and not tarefa.get("concluida"):
-          tarefa["atrasada"] = prazo < date.today()
-        else:
-          tarefa["atrasada"] = False
+        prazo = converter_data(tarefa.get("prazo"))
 
+        tarefa["atrasada"] = (
+            prazo is not None
+            and prazo < date.today()
+            and not tarefa.get("concluida", False)
+        )
+
+ 
     tarefas_principais = [
         tarefa for tarefa in lista_tarefas
         if not tarefa.get("tarefa_pai_id")
     ]
 
+   
     for tarefa in tarefas_principais:
         tarefa["subtarefas"] = [
             subtarefa for subtarefa in lista_tarefas
@@ -198,6 +259,7 @@ def objetivo(request, objetivo_id):
             "tarefas": tarefas_principais
         }
     )
+
 
 
 
@@ -240,14 +302,11 @@ def editar_objetivo(request, objetivo_id):
 
                 {
                     "$set": {
-
-                        "area": form.cleaned_data["area"],
-
-                        "titulo": form.cleaned_data["titulo"],
-
-                        "descricao": form.cleaned_data["descricao"]
-
-                    }
+                       "titulo": form.cleaned_data["titulo"],
+                       "descricao": form.cleaned_data["descricao"],
+                       "prazo": prazo.isoformat() if prazo else None,
+                       "prioridade": form.cleaned_data["prioridade"]
+}
                 }
             )
 
@@ -264,15 +323,19 @@ def editar_objetivo(request, objetivo_id):
     else:
 
         form = ObjetivoForm(
-            initial={
-                "area": objetivo_data["area"],
-                "titulo": objetivo_data["titulo"],
-                "descricao": objetivo_data.get(
-                    "descricao",
-                    ""
-                )
-            }
-        )
+            form = TarefaForm(
+               initial={
+                "titulo": tarefa["titulo"],
+                "descricao": tarefa.get("descricao", ""),
+                "prazo": tarefa.get("prazo") or "",
+                "tipo_prazo": (
+                "com_prazo" if tarefa.get("prazo") else "sem_prazo"
+        ),
+                "prioridade": tarefa.get("prioridade", "media")
+    }
+))
+            
+        
 
     objetivo_data["id"] = str(
         objetivo_data["_id"]
@@ -506,9 +569,15 @@ def criar_tarefa(request, objetivo_id):
 
                         "concluida": False,
 
-                        "criado_em": timezone.now()
+                        "criado_em": timezone.now(),
 
-                    })
+                        "prioridade": form.cleaned_data["prioridade"],
+                         "prazo": (
+                         form.cleaned_data["prazo"].isoformat()
+                          if form.cleaned_data["prazo"] else None,)
+                            
+
+                            })
 
                     messages.success(
                         request,
@@ -540,7 +609,13 @@ def criar_tarefa(request, objetivo_id):
 
                     "concluida": False,
 
-                    "criado_em": timezone.now()
+                    "criado_em": timezone.now(),
+
+                    "prioridade": form.cleaned_data["prioridade"],
+                     "prazo": (
+                     form.cleaned_data["prazo"].isoformat()
+                     if form.cleaned_data["prazo"] else None
+),
 
                 })
 
@@ -715,35 +790,25 @@ def criar_subtarefa(request, tarefa_id):
         return redirect("inicio")
 
     if request.method == "POST":
-
         form = TarefaForm(request.POST)
 
         if form.is_valid():
 
-            prazo = form.cleaned_data["prazo"]
+            dados = form.cleaned_data
+            prazo = dados["prazo"]
 
             tarefas.insert_one({
-
                 "usuario_id": usuario_id,
-
                 "objetivo_id": tarefa_pai["objetivo_id"],
-
                 "tarefa_pai_id": str(tarefa_id_obj),
-
                 "marco_id": tarefa_pai.get("marco_id"),
-
                 "area": tarefa_pai["area"],
-
-                "titulo": form.cleaned_data["titulo"],
-
-                "descricao": form.cleaned_data["descricao"],
-
+                "titulo": dados["titulo"],
+                "descricao": dados["descricao"],
                 "prazo": prazo.isoformat() if prazo else None,
-
                 "concluida": False,
-
-                "criado_em": timezone.now()
-
+                "criado_em": timezone.now(),
+                "prioridade": dados["prioridade"],
             })
 
             messages.success(
@@ -757,7 +822,6 @@ def criar_subtarefa(request, tarefa_id):
             )
 
     else:
-
         form = TarefaForm()
 
     return render(
@@ -765,10 +829,9 @@ def criar_subtarefa(request, tarefa_id):
         "criar_subtarefa.html",
         {
             "form": form,
-            "tarefa": tarefa_pai
+            "tarefa_pai": tarefa_pai
         }
     )
-
 
 @require_POST
 def excluir_tarefa(request, tarefa_id):
@@ -966,3 +1029,238 @@ def editar_perfil(request):
     return render(request, "cadastro/editar_perfil.html", {
         "form": form
     })
+
+
+
+def gerenciador_atividade(request):
+
+    usuario_id = usuario_logado(request)
+
+    if not usuario_id:
+        return redirect("login")
+
+    if request.method == "POST":
+
+        titulo = request.POST.get("titulo", "").strip()
+        descricao = request.POST.get("descricao", "").strip()
+
+        data_inicio = parse_date(
+            request.POST.get("data_inicio", "")
+        )
+
+        data_fim = parse_date(
+            request.POST.get("data_fim", "")
+        )
+
+        hora_inicio = parse_time(
+            request.POST.get("hora_inicio", "")
+        )
+
+        hora_fim = parse_time(
+            request.POST.get("hora_fim", "")
+        )
+
+        recorrencia = request.POST.get("recorrencia")
+
+        dias_semana = request.POST.getlist("dias_semana")
+
+        recorrencias_validas = [
+            "unica", "diaria", "semanal", "mensal", "anual"
+        ]
+
+        dias_validos = [
+            "segunda", "terca", "quarta", "quinta",
+            "sexta", "sabado", "domingo"
+        ]
+
+        if not titulo:
+            messages.error(request, "Informe o título da atividade.")
+
+        elif not data_inicio or not data_fim:
+            messages.error(request, "Informe as datas da atividade.")
+
+        elif data_fim < data_inicio:
+            messages.error(request, "A data final não pode ser anterior à inicial.")
+
+        elif not hora_inicio or not hora_fim:
+            messages.error(request, "Informe os horários.")
+
+        elif hora_fim <= hora_inicio:
+            messages.error(request, "O horário final deve ser posterior ao inicial.")
+
+        elif recorrencia not in recorrencias_validas:
+            messages.error(request, "Recorrência inválida.")
+
+        elif recorrencia == "semanal" and not dias_semana:
+            messages.error(request, "Selecione os dias da semana.")
+
+        elif any(dia not in dias_validos for dia in dias_semana):
+            messages.error(request, "Um ou mais dias são inválidos.")
+
+        else:
+
+            agendamentos.insert_one({
+                "usuario_id": usuario_id,
+                "titulo": titulo,
+                "descricao": descricao,
+                "data_inicio": data_inicio.isoformat(),
+                "data_fim": data_fim.isoformat(),
+                "hora_inicio": hora_inicio.isoformat(),
+                "hora_fim": hora_fim.isoformat(),
+                "recorrencia": recorrencia,
+                "dias_semana": dias_semana if recorrencia == "semanal" else [],
+                "criado_em": timezone.now()
+            })
+
+            messages.success(
+                request,
+                "Atividade agendada com sucesso!"
+            )
+
+            return redirect("gerenciador_atividade")
+
+    lista_agendamentos = list(
+        agendamentos.find({
+            "usuario_id": usuario_id
+        }).sort("data_inicio", 1)
+    )
+
+    for atividade in lista_agendamentos:
+     atividade["id"] = str(atividade["_id"])
+     atividade.pop("_id", None)
+
+    return render(
+        request,
+        "gerenciador_atividade.html",
+        {
+            "agendamentos": lista_agendamentos
+        }
+    )
+
+
+@require_POST
+def excluir_agendamento(request, agendamento_id):
+
+    usuario_id = usuario_logado(request)
+
+    if not usuario_id:
+        return redirect("login")
+
+    agendamento_id_obj = converter_id(agendamento_id)
+
+    if not agendamento_id_obj:
+        return redirect("gerenciador_atividade")
+
+    agendamentos.delete_one({
+        "_id": agendamento_id_obj,
+        "usuario_id": usuario_id
+    })
+
+    messages.success(request, "Agendamento excluído.")
+
+    return redirect("gerenciador_atividade")
+
+
+def concluir_objetivo(request, objetivo_id):
+
+    usuario_id = usuario_logado(request)
+
+    if not usuario_id:
+        return redirect("login")
+
+    if request.method != "POST":
+        return redirect("inicio")
+
+    objetivo_id_obj = converter_id(objetivo_id)
+
+    if not objetivo_id_obj:
+        return redirect("inicio")
+
+    resultado = objetivos.update_one(
+        {
+            "_id": objetivo_id_obj,
+            "usuario_id": usuario_id
+        },
+        {
+            "$set": {
+                "concluido": True
+            }
+        }
+    )
+
+    if resultado.modified_count:
+        messages.success(
+            request,
+            "Objetivo concluído com sucesso!"
+        )
+
+    return redirect(
+        "objetivo",
+        objetivo_id=objetivo_id
+    )
+
+def registrar_atividade(request, tipo, descricao, objetivo_id=None):
+
+    usuario_id = usuario_logado(request)
+
+    if not usuario_id:
+        return
+
+    tarefas.insert_one({
+        "usuario_id": usuario_id,
+        "tipo": tipo,
+        "descricao": descricao,
+        "objetivo_id": objetivo_id,
+        "criado_em": timezone.now()
+    })
+
+def gerar_notificacoes(usuario_id):
+    hoje = date.today()
+    notificacoes = []
+
+    tarefas_usuario = tarefas.find({
+        "usuario_id": usuario_id,
+        "concluida": {"$ne": True},
+        "prazo": {"$exists": True, "$nin": [None, ""]}
+    })
+
+    for tarefa in tarefas_usuario:
+        prazo_str = tarefa.get("prazo")
+
+        try:
+            prazo = date.fromisoformat(str(prazo_str)[:10])
+        except (ValueError, TypeError):
+            continue
+
+        dias_restantes = (prazo - hoje).days
+
+        if dias_restantes < 0:
+            notificacoes.append({
+                "tipo": "atrasada",
+                "titulo": tarefa.get("titulo", "Atividade sem título"),
+                "prazo": prazo.strftime("%d/%m/%Y"),
+                "mensagem": f"Esta atividade está atrasada há {abs(dias_restantes)} dia(s).",
+                "dias": dias_restantes
+            })
+
+        elif dias_restantes == 0:
+            notificacoes.append({
+                "tipo": "hoje",
+                "titulo": tarefa.get("titulo", "Atividade sem título"),
+                "prazo": prazo.strftime("%d/%m/%Y"),
+                "mensagem": "Esta atividade vence hoje!",
+                "dias": dias_restantes
+            })
+
+        elif dias_restantes <= 3:
+            notificacoes.append({
+                "tipo": "proxima",
+                "titulo": tarefa.get("titulo", "Atividade sem título"),
+                "prazo": prazo.strftime("%d/%m/%Y"),
+                "mensagem": f"Faltam {dias_restantes} dia(s) para o prazo.",
+                "dias": dias_restantes
+            })
+
+    notificacoes.sort(key=lambda n: n["dias"])
+
+    return notificacoes
