@@ -31,7 +31,17 @@ organizar seus objetivos, tarefas e atividades, acompanhar seu desenvolvimento e
 | 2 | RF07 | Atribuir prioridades |
 | 2 | RF08 | Gerenciamento de tarefas |
 | 2 | RF09 | Registro de execução e acompanhamento do progresso |
-| 2 | RF010 | Detecção de padrões de comportamento |
+| 2 | RF010 | Recorrências no gerenciamento de tarefas |
+
+**Release 3**
+
+| Release | Requisito | Feature |
+|---|---|---|
+| 3 | RF06 | Criação de variáveis |
+| 3 | RF07 | Aplicação de variáveis em gráficos |
+| 3 | RF08 | Excluir atividade no gerenciamento de tarefas |
+| 3 | RF09 | Sistema de notificação |
+| 3 | RF010 | Update de variáveis |
 
 
 </div>
