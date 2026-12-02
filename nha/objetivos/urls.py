@@ -23,7 +23,7 @@ urlpatterns = [
 
     path("graficos/", views.graficos, name="graficos"),
     
-    path("editar-perfil/", views.editar_perfil, name="editar_perfil"),
+    path("editar_perfil/", views.editar_perfil, name="editar_perfil"),
 
     path(
         "objetivo/<str:objetivo_id>/concluir/",
@@ -84,4 +84,11 @@ urlpatterns = [
         views.objetivo,
         name="objetivo"
     ),
+
+    path(
+    "variavel/<str:agendamento_id>/<str:nome_variavel>/atualizar/",
+    views.atualizar_variavel,
+    name="atualizar_variavel"
+),
+
 ]

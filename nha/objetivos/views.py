@@ -11,6 +11,7 @@ from .forms import ExcluirContaForm
 from django.utils.dateparse import parse_date, parse_time
 from bson import ObjectId
 from bson.errors import InvalidId
+import re
 
 
 
@@ -263,6 +264,7 @@ def objetivo(request, objetivo_id):
 
 
 
+
 def editar_objetivo(request, objetivo_id):
 
     usuario_id = usuario_logado(request)
@@ -270,9 +272,7 @@ def editar_objetivo(request, objetivo_id):
     if not usuario_id:
         return redirect("login")
 
-    objetivo_id_obj = converter_id(
-        objetivo_id
-    )
+    objetivo_id_obj = converter_id(objetivo_id)
 
     if not objetivo_id_obj:
         return redirect("inicio")
@@ -287,26 +287,36 @@ def editar_objetivo(request, objetivo_id):
 
     if request.method == "POST":
 
-        form = ObjetivoForm(
-            request.POST
-        )
+        form = ObjetivoForm(request.POST)
 
         if form.is_valid():
 
-            objetivos.update_one(
+            dados_atualizacao = {
+                "titulo": form.cleaned_data["titulo"],
+                "descricao": form.cleaned_data["descricao"],
+                "area": form.cleaned_data["area"],
+            }
 
+          
+            if "prazo" in form.cleaned_data:
+                prazo = form.cleaned_data["prazo"]
+                dados_atualizacao["prazo"] = (
+                    prazo.isoformat() if prazo else None
+                )
+
+         
+            if "prioridade" in form.cleaned_data:
+                dados_atualizacao["prioridade"] = (
+                    form.cleaned_data["prioridade"]
+                )
+
+            objetivos.update_one(
                 {
                     "_id": objetivo_id_obj,
                     "usuario_id": usuario_id
                 },
-
                 {
-                    "$set": {
-                       "titulo": form.cleaned_data["titulo"],
-                       "descricao": form.cleaned_data["descricao"],
-                       "prazo": prazo.isoformat() if prazo else None,
-                       "prioridade": form.cleaned_data["prioridade"]
-}
+                    "$set": dados_atualizacao
                 }
             )
 
@@ -323,23 +333,16 @@ def editar_objetivo(request, objetivo_id):
     else:
 
         form = ObjetivoForm(
-            form = TarefaForm(
-               initial={
-                "titulo": tarefa["titulo"],
-                "descricao": tarefa.get("descricao", ""),
-                "prazo": tarefa.get("prazo") or "",
-                "tipo_prazo": (
-                "com_prazo" if tarefa.get("prazo") else "sem_prazo"
-        ),
-                "prioridade": tarefa.get("prioridade", "media")
-    }
-))
-            
-        
+            initial={
+                "titulo": objetivo_data.get("titulo", ""),
+                "descricao": objetivo_data.get("descricao", ""),
+                "area": objetivo_data.get("area", ""),
+                "prazo": objetivo_data.get("prazo") or "",
+                "prioridade": objetivo_data.get("prioridade", "media"),
+            }
+        )
 
-    objetivo_data["id"] = str(
-        objetivo_data["_id"]
-    )
+    objetivo_data["id"] = str(objetivo_data["_id"])
 
     return render(
         request,
@@ -349,6 +352,7 @@ def editar_objetivo(request, objetivo_id):
             "objetivo": objetivo_data
         }
     )
+
 
 
 
@@ -574,7 +578,7 @@ def criar_tarefa(request, objetivo_id):
                         "prioridade": form.cleaned_data["prioridade"],
                          "prazo": (
                          form.cleaned_data["prazo"].isoformat()
-                          if form.cleaned_data["prazo"] else None,)
+                          if form.cleaned_data["prazo"] else None)
                             
 
                             })
@@ -869,7 +873,6 @@ def excluir_tarefa(request, tarefa_id):
 
 
 def graficos(request):
-
     usuario_id = usuario_logado(request)
 
     if not usuario_id:
@@ -883,25 +886,105 @@ def graficos(request):
         "Lazer"
     ]
 
-    pontuacao = {}
+    
+    lista_tarefas = list(
+        tarefas.find({
+            "usuario_id": usuario_id
+        })
+    )
+
+    total_tarefas = len(lista_tarefas)
+
+    total_concluidas = sum(
+        1 for tarefa in lista_tarefas
+        if tarefa.get("concluida") is True
+    )
+
+    total_pendentes = total_tarefas - total_concluidas
+
+    taxa_conclusao = (
+        round((total_concluidas / total_tarefas) * 100)
+        if total_tarefas > 0 else 0
+    )
+
+
+    dados_areas = []
 
     for area in areas:
+        tarefas_area = [
+            tarefa for tarefa in lista_tarefas
+            if tarefa.get("area") == area
+        ]
 
-        pontuacao[area] = tarefas.count_documents({
+        concluidas = sum(
+            1 for tarefa in tarefas_area
+            if tarefa.get("concluida") is True
+        )
 
-            "usuario_id": usuario_id,
+        pendentes = len(tarefas_area) - concluidas
 
-            "area": area,
+        dados_areas.append({
+            "nome": area,
+            "concluidas": concluidas,
+            "pendentes": pendentes,
+            "total": len(tarefas_area)
+        })
 
-            "concluida": True
+    melhor_area = max(
+        dados_areas,
+        key=lambda area: area["concluidas"],
+        default=None
+    )
 
+    if melhor_area and melhor_area["concluidas"] > 0:
+        melhor_area_nome = melhor_area["nome"]
+    else:
+        melhor_area_nome = "Nenhuma ainda"
+
+
+    dados_variaveis = []
+
+    lista_agendamentos = agendamentos.find({
+    "usuario_id": usuario_id
+    })
+
+    for atividade in lista_agendamentos:
+
+     for variavel in atividade.get("variaveis", []):
+
+        historico_formatado = []
+
+        for registro in variavel.get("historico", []):
+
+            data_registro = registro.get("data")
+
+            if isinstance(data_registro, datetime):
+                data_formatada = data_registro.strftime("%d/%m/%Y %H:%M")
+            else:
+                data_formatada = str(data_registro)
+
+            historico_formatado.append({
+                "data": data_formatada,
+                "valor": registro["valor"]
+            })
+
+        dados_variaveis.append({
+            "atividade": atividade.get("titulo", "Atividade"),
+            "nome": variavel.get("rotulo", variavel["nome"]),
+            "historico": historico_formatado
         })
 
     return render(
         request,
         "graficos.html",
         {
-            "pontuacao": pontuacao
+            "total_tarefas": total_tarefas,
+            "total_concluidas": total_concluidas,
+            "total_pendentes": total_pendentes,
+            "taxa_conclusao": taxa_conclusao,
+            "dados_areas": dados_areas,
+            "melhor_area": melhor_area_nome,
+            "dados_variaveis": dados_variaveis,
         }
     )
 
@@ -1026,7 +1109,7 @@ def editar_perfil(request):
             "email": usuario.get("email", "")
         })
 
-    return render(request, "cadastro/editar_perfil.html", {
+    return render(request, "editar_perfil.html", {
         "form": form
     })
 
@@ -1099,25 +1182,36 @@ def gerenciador_atividade(request):
 
         else:
 
-            agendamentos.insert_one({
-                "usuario_id": usuario_id,
-                "titulo": titulo,
-                "descricao": descricao,
-                "data_inicio": data_inicio.isoformat(),
-                "data_fim": data_fim.isoformat(),
-                "hora_inicio": hora_inicio.isoformat(),
-                "hora_fim": hora_fim.isoformat(),
-                "recorrencia": recorrencia,
-                "dias_semana": dias_semana if recorrencia == "semanal" else [],
-                "criado_em": timezone.now()
-            })
+           variaveis = extrair_variaveis(descricao)
 
-            messages.success(
+           agendamentos.insert_one({
+              "usuario_id": usuario_id,
+              "titulo": titulo,
+              "descricao": descricao,
+
+              "data_inicio": data_inicio.isoformat(),
+              "data_fim": data_fim.isoformat(),
+
+              "hora_inicio": hora_inicio.isoformat(),
+              "hora_fim": hora_fim.isoformat(),
+
+              "recorrencia": recorrencia,
+
+              "dias_semana": (
+               dias_semana if recorrencia == "semanal" else []
+                   ),
+
+              "variaveis": variaveis,
+
+              "criado_em": timezone.now()
+              })
+
+           messages.success(
                 request,
                 "Atividade agendada com sucesso!"
             )
 
-            return redirect("gerenciador_atividade")
+        return redirect("gerenciador_atividade")
 
     lista_agendamentos = list(
         agendamentos.find({
@@ -1264,3 +1358,131 @@ def gerar_notificacoes(usuario_id):
     notificacoes.sort(key=lambda n: n["dias"])
 
     return notificacoes
+
+
+def converter_valor_variavel(valor):
+
+    valor = str(valor).strip().replace(",", ".")
+
+    numero = float(valor)
+
+    if not numero.is_integer():
+        return numero
+
+    return int(numero)
+
+
+def extrair_variaveis(descricao, existentes=None):
+
+    existentes = existentes or {}
+
+    variaveis = []
+
+    padrao = r"@var\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*(-?\d+(?:[.,]\d+)?)"
+
+    encontrados = re.findall(padrao, descricao or "")
+
+    nomes_processados = set()
+
+    for nome, valor_texto in encontrados:
+
+        if nome in nomes_processados:
+            continue
+
+        nomes_processados.add(nome)
+
+        if nome in existentes:
+
+            variavel = existentes[nome]
+
+        else:
+
+            valor = converter_valor_variavel(valor_texto)
+
+            variavel = {
+                "nome": nome,
+                "rotulo": nome.replace("_", " ").title(),
+                "valor_atual": valor,
+                "historico": [
+                    {
+                        "valor": valor,
+                        "data": timezone.now()
+                    }
+                ]
+            }
+
+        variaveis.append(variavel)
+
+    return variaveis
+
+@require_POST
+def atualizar_variavel(request, agendamento_id, nome_variavel):
+
+    usuario_id = usuario_logado(request)
+
+    if not usuario_id:
+        return redirect("login")
+
+    agendamento_id_obj = converter_id(agendamento_id)
+
+    if not agendamento_id_obj:
+        return redirect("gerenciador_atividade")
+
+    atividade = agendamentos.find_one({
+        "_id": agendamento_id_obj,
+        "usuario_id": usuario_id
+    })
+
+    if not atividade:
+        return redirect("gerenciador_atividade")
+
+    try:
+        novo_valor = converter_valor_variavel(
+            request.POST.get("valor", "")
+        )
+
+    except (ValueError, TypeError):
+        messages.error(request, "Informe um valor numérico válido.")
+        return redirect("gerenciador_atividade")
+
+    variaveis = atividade.get("variaveis", [])
+
+    encontrada = False
+
+    for variavel in variaveis:
+
+        if variavel.get("nome") == nome_variavel:
+
+            valor_anterior = variavel.get("valor_atual")
+
+            if valor_anterior != novo_valor:
+
+                variavel["valor_atual"] = novo_valor
+
+                variavel.setdefault("historico", []).append({
+                    "valor": novo_valor,
+                    "data": timezone.now()
+                })
+
+            encontrada = True
+            break
+
+    if not encontrada:
+        messages.error(request, "Variável não encontrada.")
+        return redirect("gerenciador_atividade")
+
+    agendamentos.update_one(
+        {
+            "_id": agendamento_id_obj,
+            "usuario_id": usuario_id
+        },
+        {
+            "$set": {
+                "variaveis": variaveis
+            }
+        }
+    )
+
+    messages.success(request, "Variável atualizada com sucesso!")
+
+    return redirect("gerenciador_atividade")

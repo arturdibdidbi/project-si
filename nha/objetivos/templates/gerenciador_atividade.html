@@ -55,6 +55,39 @@
             display: inline-block;
             margin: 8px;
         }
+
+        .variaveis-container {
+    margin-top: 15px;
+    padding: 15px;
+    background: rgba(255,255,255,0.04);
+    border-radius: 10px;
+}
+
+.variaveis-container h4 {
+    margin-bottom: 12px;
+}
+
+.variavel-item {
+    margin-bottom: 12px;
+}
+
+.variavel-item form {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.variavel-item input {
+    width: 110px;
+    padding: 8px;
+    border-radius: 6px;
+}
+
+.variavel-item button {
+    padding: 8px 14px;
+    cursor: pointer;
+}
     </style>
 </head>
 
@@ -144,6 +177,37 @@
             </div>
         {% empty %}
             <p>Nenhuma atividade agendada.</p>
+
+            {% if atividade.variaveis %}
+    <div class="variaveis-container">
+        <h4>Variáveis de progresso</h4>
+
+        {% for variavel in atividade.variaveis %}
+            <div class="variavel-item">
+                <form method="POST"
+                      action="{% url 'atualizar_variavel' agendamento_id=atividade.id nome_variavel=variavel.nome %}">
+                    {% csrf_token %}
+
+                    <label>
+                        {{ variavel.rotulo }}:
+                    </label>
+
+                    <input
+                        type="number"
+                        step="any"
+                        name="valor"
+                        value="{{ variavel.valor_atual }}"
+                        required
+                    >
+
+                    <button type="submit">
+                        Atualizar
+                    </button>
+                </form>
+            </div>
+        {% endfor %}
+         </div>
+        {% endif %}
         {% endfor %}
     </section>
 

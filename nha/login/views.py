@@ -83,6 +83,7 @@ def editLogin_view(request):
                     None,
                     [email],
                 )
+                return redirect("check")
             else:
                 messages.error(request, "E-mail não cadastrado.")
     else:
@@ -104,7 +105,7 @@ def Check_view(request):
             try_code = insert.cleaned_data["code"]
 
             if codigo and codigo == try_code:
-                return redirect("login/change.html",)
+                return redirect("change")
 
             messages.error(request, "Código inválido.")
     else:
@@ -117,33 +118,34 @@ def Check_view(request):
     )
 
 def Change_view(request):
+    insert = ChangePass()
+
     if request.method == "POST":
-     var = ChangePass(request.POST)
-    
-     if var.is_valid():
-        senha = var.cleaned_data["senha1"]
-        confirmarSenha = var.cleaned_data["confirmarSenha"]
-        email = request.session.get("email")
- 
-        if senha == confirmarSenha:
-            usuarios.update_one(
-             {"email": email},
-                {
-                  "$set": {
-                      "senha": make_password(senha)
-                           }
-                      })
+        insert = ChangePass(request.POST)
 
-        else:
-         messages.error(request, "senha inválida.")
+        if insert.is_valid():
+            senha = insert.cleaned_data["senha1"]
+            confirmarSenha = insert.cleaned_data["confirmarSenha"]
+            email = request.session.get("email")
 
-        
+            if senha == confirmarSenha:
+                usuarios.update_one(
+                    {"email": email},
+                    {
+                        "$set": {
+                            "senha": make_password(senha)
+                        }
+                    }
+                )
 
-     else:
-            insert = CodeInput()
-    
-     return render(
-            request,
-            "login/change.html",
-            {"form": insert},
-        )
+                messages.success(request, "Senha alterada com sucesso!")
+                return redirect("login")
+
+            else:
+                messages.error(request, "As senhas não coincidem.")
+
+    return render(
+        request,
+        "login/change.html",
+        {"form": insert},
+    )
